@@ -97,7 +97,7 @@ def build_script(repo_dir, root, output, duration, partition, email, input_paths
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
 #SBATCH --gres=gpu:1
-#SBATCH --mem=32gb
+#SBATCH --mem=48gb
 #SBATCH --mail-user={shell_quote(email)}
 #SBATCH --mail-type=BEGIN,FAIL,END
 #SBATCH --output=%x.%j.out
@@ -125,6 +125,9 @@ vllm_log_path={shell_quote(repo_dir)}/slurm_scripts/$SLURM_JOB_NAME.$SLURM_JOB_I
 RUN_PREFIX="exec" API_PORT={port_number} server_scripts/gpt.sh >$vllm_log_path 2>&1 &
 server_pid=$!
 echo Writing vllm output to $vllm_log_path
+minutes=10
+echo Sleeping for $minutes minutes to give the model extra time to load
+sleep ${{minutes}}m
 
 {command_str}
 """
