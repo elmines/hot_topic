@@ -43,25 +43,7 @@ MUSIC_PATT = re.compile(
     re.IGNORECASE
 )
 
-def trans_stats(transcript_path, audio_path, repeat_thresh = 15000):
-    with open(transcript_path, 'r') as r:
-        rows = list(csv.DictReader(r))
-    rows = [
-        {
-            'start': int(r['start']),
-            'end': int(r['end']),
-            'text': r['text']
-        }
-        for r in rows
-    ]
-    rdict = {
-        "transcript": transcript_path,
-        "valid_audio": False,
-    }
-    trans_size = probe_audio_file(audio_path)
-    if trans_size < 0:
-        return rdict
-
+def scan_rows(rows, trans_size, repeat_thresh):
     appended_millis = max(0, rows[-1]['end'] - trans_size)
     replaced_millis = 0
     music_millis = 0
@@ -87,13 +69,46 @@ def trans_stats(transcript_path, audio_path, repeat_thresh = 15000):
                     replaced_millis += seg_dur
             seg_timestamp = row['start']
             seg_index = i
-    rdict.update({
-        "valid_audio": True,
+    return {
         "percent_skipped": DECIMAL_FORMAT.format(skipped_millis / trans_size),
         "percent_replaced_text": DECIMAL_FORMAT.format(replaced_millis / trans_size),
         "percent_replaced_music": DECIMAL_FORMAT.format(music_millis / trans_size),
         "percent_appended": DECIMAL_FORMAT.format(appended_millis / trans_size)
-    })
+    }
+
+def trans_stats(transcript_path, audio_path, repeat_thresh = 15000):
+    with open(transcript_path, 'r') as r:
+        rows = list(csv.DictReader(r))
+    rows = [
+        {
+            'start': int(r['start']),
+            'end': int(r['end']),
+            'text': r['text']
+        }
+        for r in rows
+    ]
+    rdict = {
+        "transcript": transcript_path,
+        "valid_audio": False,
+    }
+    trans_size = probe_audio_file(audio_path)
+    if trans_size < 0:
+        return rdict
+    rdict['valid_audio'] = True
+    rdict.update(**scan_rows(rows, trans_size, repeat_thresh))
+    if len(rows) == 1:
+        return rdict
+
+    double_rows = []
+    for i in range(1, len(rows), 2): # Don't care about missing the last row
+        prev, cur = rows[i-1:i+1]
+        double_rows.append({
+            "start": prev['start'],
+            "end": cur['end'],
+            'text': prev['text'] + cur['text']
+        })
+    rdict.update(**{f'w2_{k}': v for k,v in scan_rows(double_rows, trans_size, repeat_thresh).items()})
+
     return rdict
 
 
@@ -102,7 +117,8 @@ if __name__ == "__main__":
     audio_root = Path("/blue/bonniejdorr/ethanlmines/PodcastDataset/audio/")
     transcript_paths = glob.glob( str(trans_root / "*/*.csv") )
 
-    writer = csv.DictWriter(sys.stdout, fieldnames=["valid_audio", "percent_skipped", "percent_replaced_text", "percent_replaced_music", "percent_appended", "transcript"])
+    stat_fields = ["percent_skipped", "percent_replaced_text", "percent_replaced_music", "percent_appended"]
+    writer = csv.DictWriter(sys.stdout, fieldnames=["valid_audio"] + stat_fields + [f'w2_{f}' for f in stat_fields] + ["transcript"])
     writer.writeheader()
     # transcript_paths = ["out/whisper_segmented/5614604/5614604_00043.mp3.csv"]
     for trans_path in map(Path, tqdm(transcript_paths)):
