@@ -9,7 +9,14 @@ import stat
 
 
 JOBS = [
-    ("12:00:00", "google/gemma-4-31B-it", "gemma.sh", "b200", "gpu:1"),
+    {
+        "duration": "12:00:00",
+        "judge": "google/gemma-4-31B-it",
+        "proposer": "openai/gpt-oss-120b",
+        "server_script": "gemma.sh",
+        "partition": "b200",
+        "gres": "gpu:1",
+    },
 ]
 
 
@@ -128,20 +135,21 @@ def main():
     slurm_dir.mkdir(parents=True, exist_ok=True)
 
     partitions = {"rtx": config["rtx_partition"], "b200": config["b200_partition"]}
-    input_paths = [
-        quotes_root / f"gen--{model.replace('/', '--')}" / "topic_quotes.csv"
-        for _, model, _, _, _ in JOBS
-    ]
-    for job_number, (duration, model, server_script, partition_name, gres) in enumerate(JOBS, start=1):
+    for job_number, job in enumerate(JOBS, start=1):
+        judge_model = job["judge"]
+        proposer_model = job["proposer"]
         port_number = 23200 + job_number
-        script_path = slurm_dir / f"reject_quote_{model.replace('/', '--')}.sh"
+        input_paths = [
+            quotes_root / f"gen--{proposer_model.replace('/', '--')}" / "topic_quotes.csv"
+        ]
+        script_path = slurm_dir / f"reject_quote_{judge_model.replace('/', '--')}.sh"
         script = build_script(
-            repo_dir, transcript_root, ad_spans, duration, partitions[partition_name],
+            repo_dir, transcript_root, ad_spans, job["duration"], partitions[job["partition"]],
             config["email"], input_paths, port_number,
-            model, server_script, gres,
+            judge_model, job["server_script"], job["gres"],
         )
         write_code(script_path, script)
-        print(f"Model: {model}")
+        print(f"Judge: {judge_model}; proposer: {proposer_model}")
         print(f"Wrote script to: {script_path}")
 
 
