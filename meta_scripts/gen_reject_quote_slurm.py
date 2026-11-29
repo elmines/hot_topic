@@ -8,11 +8,7 @@ import shlex
 import stat
 
 
-# TODO: Actually compute these durations dynamically based on
-# the # of quotes
 JOBS = [
-    ("24:00:00", "meta-llama/Llama-3.3-70B-Instruct", "llama.sh", "b200", "gpu:1"),
-    ("12:00:00", "openai/gpt-oss-120b", "gpt.sh", "b200", "gpu:1"),
     ("12:00:00", "google/gemma-4-31B-it", "gemma.sh", "b200", "gpu:1"),
 ]
 
@@ -90,6 +86,9 @@ vllm_log_path={shell_quote(repo_dir)}/slurm_scripts/$SLURM_JOB_NAME.$SLURM_JOB_I
 MODEL={shell_quote(model)} RUN_PREFIX="exec" API_PORT={port_number} server_scripts/{shell_quote(server_script)} >$vllm_log_path 2>&1 &
 server_pid=$!
 echo Writing vllm output to $vllm_log_path
+minutes=5
+echo Sleeping $minutes minutes to let vllm start
+sleep ${{minutes}}m
 
 {command_str}
 """
