@@ -49,8 +49,7 @@ def build_script(
             "--base-url", f"http://0.0.0.0:{port_number}/v1",
             "--root", shell_quote(transcript_root),
             "--ad-spans", shell_quote(ad_spans),
-            "-i", *(shell_quote(path) for path in input_paths),
-            "--resume"
+            "-i", *(shell_quote(path) for path in input_paths)
         ]
         command_str = " \\\n\t".join(command)
     else:
